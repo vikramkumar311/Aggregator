@@ -1,0 +1,339 @@
+
+
+Dataset: 
+- customers collection with documents containing: _id, name, city
+- orders collection with documents containing: _id, customerId, amount, product
+
+====================================================
+TASK 1: Find the total amount spent by each customer
+====================================================
+
+db.orders.aggregate([
+  {
+    $group: {
+      _id: "$customerId",
+      totalSpent: { $sum: "$amount" }
+    }
+  },
+  {
+    $lookup: {
+      from: "customers",
+      localField: "_id",
+      foreignField: "_id",
+      as: "customerInfo"
+    }
+  },
+  {
+    $unwind: "$customerInfo"
+  },
+  {
+    $project: {
+      _id: 0,
+      customerId: "$_id",
+      customerName: "$customerInfo.name",
+      city: "$customerInfo.city",
+      totalSpent: 1
+    }
+  },
+  {
+    $sort: { totalSpent: -1 }
+  }
+])
+
+============================================================================
+TASK 2: Retrieve order details along with corresponding customer information
+============================================================================
+
+db.orders.aggregate([
+  {
+    $lookup: {
+      from: "customers",
+      localField: "customerId",
+      foreignField: "_id",
+      as: "customerDetails"
+    }
+  },
+  {
+    $unwind: "$customerDetails"
+  },
+  {
+    $project: {
+      orderId: "$_id",
+      customerId: 1,
+      customerName: "$customerDetails.name",
+      city: "$customerDetails.city",
+      amount: 1,
+      product: 1
+    }
+  },
+  {
+    $sort: { orderId: 1 }
+  }
+])
+
+============================================================
+TASK 3: Find orders where the amount is greater than Rs. 500
+============================================================
+
+db.orders.aggregate([
+  {
+    $match: {
+      amount: { $gt: 500 }
+    }
+  },
+  {
+    $lookup: {
+      from: "customers",
+      localField: "customerId",
+      foreignField: "_id",
+      as: "customerDetails"
+    }
+  },
+  {
+    $unwind: "$customerDetails"
+  },
+  {
+    $project: {
+      orderId: "$_id",
+      customerId: 1,
+      customerName: "$customerDetails.name",
+      city: "$customerDetails.city",
+      amount: 1,
+      product: 1
+    }
+  },
+  {
+    $sort: { amount: -1 }
+  }
+])
+
+=======================================================
+TASK 4: Calculate the average order amount per customer
+=======================================================
+
+db.orders.aggregate([
+  {
+    $group: {
+      _id: "$customerId",
+      averageOrderAmount: { $avg: "$amount" },
+      totalOrders: { $sum: 1 },
+      totalSpent: { $sum: "$amount" }
+    }
+  },
+  {
+    $lookup: {
+      from: "customers",
+      localField: "_id",
+      foreignField: "_id",
+      as: "customerInfo"
+    }
+  },
+  {
+    $unwind: "$customerInfo"
+  },
+  {
+    $project: {
+      _id: 0,
+      customerId: "$_id",
+      customerName: "$customerInfo.name",
+      city: "$customerInfo.city",
+      averageOrderAmount: { $round: ["$averageOrderAmount", 2] },
+      totalOrders: 1,
+      totalSpent: 1
+    }
+  },
+  {
+    $sort: { averageOrderAmount: -1 }
+  }
+])
+
+========================================================================================================
+TASK 5: Retrieve all orders with customer details, ensuring each order has an associated customer record
+========================================================================================================
+
+db.orders.aggregate([
+  {
+    $lookup: {
+      from: "customers",
+      localField: "customerId",
+      foreignField: "_id",
+      as: "customerDetails"
+    }
+  },
+  {
+    $match: {
+      "customerDetails": { $ne: [] } // Ensure customer details exist
+    }
+  },
+  {
+    $unwind: "$customerDetails"
+  },
+  {
+    $project: {
+      orderId: "$_id",
+      customerId: 1,
+      customerName: "$customerDetails.name",
+      customerCity: "$customerDetails.city",
+      orderAmount: "$amount",
+      product: 1,
+      orderDetails: {
+        orderId: "$_id",
+        amount: "$amount",
+        product: "$product"
+      },
+      customerDetails: {
+        customerId: "$customerId",
+        name: "$customerDetails.name",
+        city: "$customerDetails.city"
+      }
+    }
+  },
+  {
+    $sort: { orderId: 1 }
+  }
+])
+
+====================
+BONUS QUERIES
+====================
+
+// Alternative approach for Task 1 (simpler version)
+db.orders.aggregate([
+  {
+    $group: {
+      _id: "$customerId",
+      totalSpent: { $sum: "$amount" }
+    }
+  },
+  {
+    $sort: { totalSpent: -1 }
+  }
+])
+
+// Find customers with no orders (using $lookup with empty results)
+db.customers.aggregate([
+  {
+    $lookup: {
+      from: "orders",
+      localField: "_id",
+      foreignField: "customerId",
+      as: "orders"
+    }
+  },
+  {
+    $match: {
+      "orders": { $eq: [] }
+    }
+  },
+  {
+    $project: {
+      customerId: "$_id",
+      name: 1,
+      city: 1
+    }
+  }
+])
+
+// Find top spending customers with order count
+db.orders.aggregate([
+  {
+    $group: {
+      _id: "$customerId",
+      totalSpent: { $sum: "$amount" },
+      orderCount: { $sum: 1 },
+      avgOrderValue: { $avg: "$amount" }
+    }
+  },
+  {
+    $lookup: {
+      from: "customers",
+      localField: "_id",
+      foreignField: "_id",
+      as: "customerInfo"
+    }
+  },
+  {
+    $unwind: "$customerInfo"
+  },
+  {
+    $project: {
+      _id: 0,
+      customerId: "$_id",
+      customerName: "$customerInfo.name",
+      city: "$customerInfo.city",
+      totalSpent: 1,
+      orderCount: 1,
+      avgOrderValue: { $round: ["$avgOrderValue", 2] }
+    }
+  },
+  {
+    $sort: { totalSpent: -1 }
+  }
+])
+
+==================================================
+SAMPLE DATA INSERTION COMMANDS
+==================================================
+
+// Insert customers data
+db.customers.insertMany([
+  { "_id": "C1001", "name": "Alice", "city": "New York" },
+  { "_id": "C1002", "name": "Bob", "city": "Los Angeles" },
+  { "_id": "C1003", "name": "Charlie", "city": "Chicago" },
+  { "_id": "C1004", "name": "David", "city": "Houston" },
+  { "_id": "C1005", "name": "Eve", "city": "Seattle" }
+])
+
+// Insert orders data
+db.orders.insertMany([
+  { "_id": 1, "customerId": "C1001", "amount": 500, "product": "Laptop" },
+  { "_id": 2, "customerId": "C1002", "amount": 1200, "product": "Phone" },
+  { "_id": 3, "customerId": "C1001", "amount": 300, "product": "Headphones" },
+  { "_id": 4, "customerId": "C1003", "amount": 700, "product": "Monitor" },
+  { "_id": 5, "customerId": "C1004", "amount": 400, "product": "Keyboard" },
+  { "_id": 6, "customerId": "C1002", "amount": 800, "product": "Tablet" },
+  { "_id": 7, "customerId": "C1005", "amount": 900, "product": "Smartwatch" }
+])
+
+==================================================
+EXPECTED RESULTS SUMMARY
+==================================================
+
+1. Total amount spent by each customer:
+   - Bob (C1002): $2,000 (Phone: $1,200 + Tablet: $800)
+   - Eve (C1005): $900 (Smartwatch: $900)
+   - Alice (C1001): $800 (Laptop: $500 + Headphones: $300)
+   - Charlie (C1003): $700 (Monitor: $700)
+   - David (C1004): $400 (Keyboard: $400)
+
+2. Order details with customer information: 7 orders with customer names and cities
+
+3. Orders > Rs. 500:
+   - Phone: $1,200 (Bob)
+   - Smartwatch: $900 (Eve)
+   - Tablet: $800 (Bob)
+   - Monitor: $700 (Charlie)
+
+4. Average order amount per customer:
+   - Bob: $1,000 (2 orders, $2,000 total)
+   - Eve: $900 (1 order, $900 total)
+   - Charlie: $700 (1 order, $700 total)
+   - Alice: $400 (2 orders, $800 total)
+   - David: $400 (1 order, $400 total)
+
+5. All orders with customer details: 7 complete records with order and customer information
+
+==================================================
+KEY AGGREGATION CONCEPTS USED
+==================================================
+
+1. $lookup - Join collections (similar to SQL JOIN)
+2. $unwind - Deconstruct arrays from lookup results
+3. $group - Group documents and perform aggregations
+4. $match - Filter documents (similar to SQL WHERE)
+5. $project - Select and reshape output fields
+6. $sort - Sort results
+7. $sum - Calculate totals
+8. $avg - Calculate averages
+9. $round - Round decimal numbers
+10. $gt - Greater than comparison operator
