@@ -1,0 +1,35 @@
+{
+  "name": "movie-booking-system",
+  "version": "1.0.0",
+  "description": "A comprehensive movie booking system with seat selection and payment integration",
+  "main": "server/app.js",
+  "scripts": {
+    "start": "node server/app.js",
+    "dev": "nodemon server/app.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [
+    "movie",
+    "booking",
+    "cinema",
+    "tickets",
+    "nodejs",
+    "express"
+  ],
+  "author": "Vikram Kumar",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.18.2",
+    "mongoose": "^7.5.0",
+    "bcryptjs": "^2.4.3",
+    "jsonwebtoken": "^9.0.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.1",
+    "body-parser": "^1.20.2",
+    "nodemailer": "^6.9.4",
+    "stripe": "^13.5.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.1"
+  }
+}
